@@ -1,6 +1,12 @@
 # ponte-v3
 
-Run Linux programs compiled for **x86-64-v3** on processors that have AVX but not AVX2, such as Intel's Ivy Bridge.
+[![ci](https://github.com/LEIQUIze/ponte-v3/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LEIQUIze/ponte-v3/actions/workflows/ci.yml)
+[![version](https://img.shields.io/github/v/release/LEIQUIze/ponte-v3?include_prereleases&label=version)](https://github.com/LEIQUIze/ponte-v3/releases)
+[![licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](COPYING)
+
+Run Linux programs compiled for **x86-64-v3** on processors that have AVX but not AVX2, such as Intel's Ivy Bridge (2012).
+
+**[Download](https://github.com/LEIQUIze/ponte-v3/releases)** · [Install](#install) · [Limits](#limits) · [Documentation](#documentation) · [Report a problem](https://github.com/LEIQUIze/ponte-v3/issues/new/choose)
 
 Some distributions and projects now ship programs that need AVX2, FMA, BMI1, BMI2, LZCNT and MOVBE. On an older processor they stop with
 `CPU ISA level is lower than required` or `Illegal instruction`. With ponte-v3 installed, they start like any other program: the parts that already
@@ -9,7 +15,12 @@ run natively stay native, and only the missing instructions are translated, once
 **This is translation, not hardware support.** Your processor does not gain AVX2. Tested programs give the right results, some at native speed and some
 at less than half of it. It also has one serious kind of limit, which you should [read before relying on it](#limits). ("Ponte" is Portuguese for "bridge".)
 
+**Is it for you?** Run `grep -o -w -m1 avx2 /proc/cpuinfo`. If it prints `avx2`, you do not need this. If it prints nothing, and
+`grep -o -w -m1 avx /proc/cpuinfo` prints `avx`, it may help.
+
 ## Status
+
+**Experimental.** Releases are pre-releases until people have confirmed it on more than one processor.
 
 | | |
 |---|---|
@@ -20,7 +31,19 @@ at less than half of it. It also has one serious kind of limit, which you should
 
 ## Install
 
-You need gcc, clang, make, libbpf headers, bpftool, zstd and systemd.
+**Arch Linux:** download `ponte-v3-…-x86_64.pkg.tar.zst` and `SHA256SUMS` from the [latest release](https://github.com/LEIQUIze/ponte-v3/releases), then:
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+sudo pacman -U ponte-v3-*-x86_64.pkg.tar.zst
+sudo systemctl enable --now ponte-v3.service
+systemctl --user enable --now ponte-v3-learn.path      # optional: learn from crashes
+```
+
+**Check that it works:** `ponte-v3 --status` should say `automatic starting: on`. Then start a program that used to be refused.
+
+**Other distributions:** there are no packages for them, because nobody has tested any. Build from source; you need gcc, clang, make, libbpf headers, bpftool,
+zstd and systemd:
 
 ```sh
 make
@@ -31,9 +54,11 @@ sudo systemctl enable --now ponte-v3.service
 systemctl --user enable --now ponte-v3-learn.path      # optional: learn from crashes
 ```
 
-Arch Linux users can build a package from [`packaging/arch`](packaging/arch).
+To build the Arch package yourself, run `makepkg` in [`packaging/arch`](packaging/arch).
 
-To upgrade, install the new version and run `sudo systemctl restart ponte-v3`. To remove it, run `systemctl --user disable --now ponte-v3-learn.path`, `sudo systemctl disable --now ponte-v3` and
+To upgrade, install the new version and run `sudo systemctl restart ponte-v3`.
+
+**To remove it** on Arch Linux, run `sudo pacman -R ponte-v3`. If you installed from source, run `systemctl --user disable --now ponte-v3-learn.path`, `sudo systemctl disable --now ponte-v3` and
 `sudo make uninstall`. Nothing in your programs was changed, except for the `user.ponte-v3` attribute on those that you or the
 learning unit marked.
 
@@ -121,7 +146,8 @@ The others:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works, file by file, and where to start reading
 - [docs/TESTING.md](docs/TESTING.md): the tests and their blind spots
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): diagnosis and recovery
-- [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to help, even without an old processor
+- [MAINTAINING.md](MAINTAINING.md), [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md)
 
 ## Licence and authorship
 

@@ -16,7 +16,16 @@ echo "  they do"
 
 "$Q" -cpu Haswell "$O/difftest" "" "$N" > "$T/reference" 2> /dev/null &
 for m in off on; do ivy $m "$O/difftest" "" "$N" > "$T/$m" 2> "$T/$m.err" & done; wait
-n=$(grep -c . "$T/reference"); [ "$n" -gt 500 ] || { echo "the reference run failed ($n lines)"; exit 1; }
+[ "$(grep -c . "$T/reference")" -gt 500 ] || { echo "the reference run failed"; exit 1; }
+# QEMU is a witness, not a judge: some versions get an instruction wrong (8.2: the carry flag of BLSI). Intel's manual decides, and a witness that contradicts
+# it loses its say about that instruction only
+"$Q" -cpu Haswell "$O/test-manual" 3000 > "$T/witness" 2> /dev/null
+grep -q "against Intel's manual" "$T/witness" || { echo "test-manual did not finish in the reference QEMU"; r=1; }
+for x in $(sed -n 's/^WRONG \([a-z0-9]*\) .*/\1/p' "$T/witness" | sort -u); do
+  echo "this version of QEMU contradicts Intel's manual about $x: $(grep -m1 "^$x " "$T/witness")"; for f in reference off on; do sed -i "/^i_${x}_/d" "$T/$f"; done
+done
+for m in off on; do ivy $m "$O/test-manual" 5000 2> /dev/null || r=1; done
+n=$(grep -c . "$T/reference")
 for m in off on; do
   [ $m = off ] && what=translator || what=emulator
   if cmp -s "$T/reference" "$T/$m"; then echo "$what: $n instruction forms equal to QEMU's Haswell, $N rounds each"

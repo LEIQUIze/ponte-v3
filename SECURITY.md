@@ -5,7 +5,8 @@
 Please use [private vulnerability reporting](https://github.com/LEIQUIze/ponte-v3/security/advisories/new) rather than a public issue. Say what an
 attacker needs and what they gain, and include the smallest program that shows it. Do not attach core dumps: they may hold private data.
 
-This is a volunteer project. Expect an answer in days, not hours. Only the latest release receives fixes.
+This is a volunteer project. Expect an answer in days, not hours. Only the latest release receives fixes. If it can give wrong results without an
+error, treat that as a security problem and report it the same way.
 
 ## What ponte-v3 is trusted with
 

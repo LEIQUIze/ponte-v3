@@ -28,6 +28,7 @@ else echo "skipped: libraries under /usr/lib (this system does not allow user na
 for m in off on; do ( export PONTE_SLOW=$m; "$O/ponte-v3" --cpuid off "$O/difftest" > "$T/$m" 2>&1; echo "exit $?" >> "$T/$m" ) & done; wait
 n=$(grep -c . "$T/off")
 if cmp -s "$T/off" "$T/on" && [ "$n" -gt 500 ] && grep -qx 'exit 0' "$T/off"; then echo "instruction test: $n lines equal on both paths"; else echo "instruction test: DIFFERENCE ($n lines)"; diff "$T/off" "$T/on" | head -5; r=1; fi
+for m in off on; do PONTE_SLOW=$m "$O/ponte-v3" --cpuid off "$O/test-manual" || r=1; done
 "$O/ponte-v3" --cpuid off "$O/fuzz-fma" 300000 || r=1
 [ $r = 0 ] && echo "ALL RIGHT" || echo "SOMETHING FAILED"
 exit $r

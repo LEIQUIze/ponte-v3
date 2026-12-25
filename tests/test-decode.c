@@ -1,23 +1,70 @@
 // SPDX-FileCopyrightText: 2026 LEIQUIze
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-decode.c: reads "objdump -d -w --insn-width=15" and compares the length of every instruction with what decode() gives
-#include "decode.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-int main(void) {
-    static char l[4096]; long total = 0, bad_count = 0, vex = 0;
-    while (fgets(l, sizeof l, stdin)) {
-        char *c = strchr(l, ':'); if (!c || c[1] != '\t') continue;
-        uint8_t b[32] = {0}; int n = 0; char *q = c + 2;
-        while (n < 15) { char *e; if (q[0] == ' ' || q[0] == '\t' || q[0] == '\n') break; b[n++] = strtoul(q, &e, 16); q = e + 1; if (e[0] != ' ') break; }
-        char *m = strchr(c + 2, '\t'); if (!m || strstr(m, "(bad)") || strstr(m, ".byte")) continue;  // data, not instructions
-        // objdump shows stray prefixes as instructions of their own; they are not instructions
-        if (n == 1 && (b[0] == 0x66 || b[0] == 0x67 || (b[0] & 0xf0) == 0x40 || b[0] == 0xf0 || b[0] == 0xf2 || b[0] == 0xf3 || b[0] == 0x2e || b[0] == 0x3e || b[0] == 0x64 || b[0] == 0x65 || b[0] == 0x9b)) continue;
-        if (n > 1 && b[0] == 0x9b) continue;  // glued fwait (fstcw and the like): these are two instructions
-        Insn i; int r = decode(b, 15, &i); total++; vex += i.enc != 0;
-        if (r != n) { bad_count++; if (bad_count <= 12) printf("DIFFERS %d x %d: %s", r, n, l); }
+// test-decode.c FILE [DATA] < listing: reads "objdump -d -w --insn-width=15 FILE" and compares the length of every instruction with what decode() gives.
+//
+// Some libraries keep tables of constants in the middle of their code (OpenSSL does, in Ubuntu), and objdump lists them as if they were instructions. What
+// that listing says about a table means nothing, so tables are left out, but only with evidence. The space between two functions of the unwinding table is cut
+// at every address that an instruction inside a function mentions, and each piece is judged by how its beginning is mentioned:
+//   - the target of a jump or call: code;
+//   - read or written directly as memory: a table;
+//   - only its address is taken (lea), which is done with tables and with functions alike: a table if objdump finds bytes in it that are no instruction,
+//     and code otherwise.
+// Everything that is not a table has to agree, including code written by hand, which has no entry in the unwinding table. What was left out is printed, with
+// the number of disagreements in it, and the ranges go to the file DATA, for test-find.
+#include "load.h"
+typedef struct { uint64_t at; uint8_t b[15], n; } Line;
+static Line *line_; static size_t lines, room;
+enum { FUNCTION = 1, USED_AS_DATA = 2, JUMPED_TO = 4, DATA = 8, EXECUTABLE = 16, ADDRESS_TAKEN = 32, NO_INSTRUCTION = 64 };
+static bool transfers(const char *y) { return *y == 'j' || !strncmp(y, "call", 4) || !strncmp(y, "loop", 4); }
+int main(int c, char **v) {
+    if (c < 2) return 2;
+    Image m = load(v[1]); uint8_t *kind = calloc(m.size + 1, 1); if (!kind) return 2;
+    for (uint32_t k = 0; k < m.f.n; k++) {
+        const uint8_t *start = m.f.base + m.f.tab[2 * k], *fde = m.f.base + m.f.tab[2 * k + 1]; uint32_t size; memcpy(&size, fde + 12, 4);
+        if (start >= m.base && start + size <= m.base + m.size) for (uint32_t j = 0; j < size; j++) kind[start - m.base + j] |= FUNCTION;
     }
-    printf("%s total=%ld vex/evex=%ld differences=%ld\n", bad_count ? "FAIL" : "OK", total, vex, bad_count);
-    return bad_count != 0;
+    for (int k = 0; k < m.n; k++) if (m.ph[k].p_type == PT_LOAD && m.ph[k].p_flags & PF_X) for (size_t j = 0; j < m.ph[k].p_filesz; j++) kind[m.ph[k].p_vaddr - m.low + j] |= EXECUTABLE;
+    static char l[4096];
+    while (fgets(l, sizeof l, stdin)) {
+        char *p = strchr(l, ':'); if (!p || p[1] != '\t') continue;
+        if (lines == room) { room = room ? room * 2 : 1 << 16; line_ = realloc(line_, room * sizeof *line_); if (!line_) return 2; }
+        Line *i = &line_[lines++]; memset(i, 0, sizeof *i); i->at = strtoull(l, 0, 16) - m.low; char *q = p + 2, *e;
+        while (i->n < 15 && *q != ' ' && *q != '\t' && *q != '\n') { i->b[i->n++] = strtoul(q, &e, 16); q = e + 1; if (*e != ' ') break; }
+        char *t = strchr(p + 2, '\t');
+        if (!t || strstr(t, "(bad)") || strstr(t, ".byte")) { i->n = 0; if (i->at < m.size) kind[i->at] |= NO_INSTRUCTION; continue; }  // objdump itself says so
+        if (i->at < m.size && !strncmp(t + 1, "udb", 3)) kind[i->at] |= NO_INSTRUCTION;  // byte D6, undefined on purpose; objdump called it "(bad)" until 2.45
+        if (i->at >= m.size || !(kind[i->at] & FUNCTION)) continue;
+        // what this instruction, which certainly is one, says about other addresses: "# address" is memory, "jmp address" and "call address" are code
+        char *x = strchr(t, '#'), *y = t + 1; uint64_t a;
+        if (x && (a = strtoull(x + 1, 0, 16) - m.low) < m.size) kind[a] |= strncmp(y, "lea", 3) ? USED_AS_DATA : ADDRESS_TAKEN;
+        for (int w = 0; w < 4 && !transfers(y); w++) { while (*y > ' ') y++; while (*y == ' ') y++; }  // prefixes come first: "addr32 call", "bnd jmp", "notrack jmp"
+        if (transfers(y)) { while (*y > ' ') y++; while (*y == ' ') y++; if (strchr("0123456789abcdef", *y) && *y && (a = strtoull(y, 0, 16) - m.low) < m.size) kind[a] |= JUMPED_TO; }
+    }
+    if (!lines) { printf("FAIL %s: no listing to compare with\n", m.name); return 1; }
+    FILE *out = c > 2 ? fopen(v[2], "w") : NULL; size_t left_out = 0;
+    for (size_t a = 0, e; a < m.size; a = e) {
+        e = a + 1; if (!(kind[a] & EXECUTABLE) || kind[a] & (FUNCTION | JUMPED_TO) || !(kind[a] & (USED_AS_DATA | ADDRESS_TAKEN))) continue;
+        bool table = kind[a] & USED_AS_DATA; table |= kind[a] & NO_INSTRUCTION;
+        while (e < m.size && kind[e] & EXECUTABLE && !(kind[e] & (FUNCTION | JUMPED_TO | USED_AS_DATA | ADDRESS_TAKEN))) table |= kind[e++] & NO_INSTRUCTION;
+        if (!table) continue;
+        for (size_t j = a; j < e; j++) kind[j] |= DATA;
+        left_out += e - a; if (out) fprintf(out, "%zx %zx\n", a + m.low, e + m.low);
+    }
+    if (out) fclose(out);
+    long total = 0, vex = 0, bad = 0, hand = 0, skipped = 0, ignored = 0;
+    for (size_t k = 0; k < lines; k++) {
+        Line *i = &line_[k]; const uint8_t *b = i->b; int n = i->n;
+        if (!n || i->at >= m.size) continue;
+        // objdump shows stray prefixes as instructions of their own, and glues fwait to what follows
+        if (n == 1 && (b[0] == 0x66 || b[0] == 0x67 || (b[0] & 0xf0) == 0x40 || b[0] == 0xf0 || b[0] == 0xf2 || b[0] == 0xf3 || b[0] == 0x2e || b[0] == 0x3e || b[0] == 0x64 || b[0] == 0x65 || b[0] == 0x9b)) continue;
+        if (n > 1 && b[0] == 0x9b) continue;
+        Insn d; int r = decode(b, 15, &d);
+        if (kind[i->at] & DATA) { skipped++; ignored += r != n; continue; }
+        total++; vex += d.enc != 0; hand += !(kind[i->at] & FUNCTION);
+        if (r != n && bad++ < 12) printf("DIFFERS at %zx%s: %d here, %d in objdump, bytes %02x %02x %02x %02x\n", i->at + m.low, kind[i->at] & FUNCTION ? "" : " (outside known functions)", r, n, b[0], b[1], b[2], b[3]);
+    }
+    if (!total) { printf("FAIL %s: nothing was compared\n", m.name); return 1; }
+    printf("%s %s: %ld instructions (%ld VEX or EVEX, %ld outside known functions), %ld differences; left out: %zu bytes of tables, which objdump lists as %ld instructions, %ld of them different\n",
+           bad ? "FAIL" : "OK", m.name, total, vex, hand, bad, left_out, skipped, ignored);
+    return bad != 0;
 }

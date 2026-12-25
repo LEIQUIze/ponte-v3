@@ -1,18 +1,21 @@
-# Builds and tests every change. It has no secrets and only read access, so pull requests from strangers are safe to run.
+# Builds and tests every change, and makes the package. It has no secrets and only read access, so pull requests from strangers are safe to run.
+# release.yml calls it too: nothing is published unless everything here passes.
 name: ci
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build-and-test:
+  ubuntu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,17 +24,56 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libbpf-dev linux-libc-dev qemu-user shellcheck
       - name: Build
         run: make all tests
-      - name: Decoder against objdump
+      - name: Decoder and search against objdump
         run: make check-portable
-      - name: Translator and emulator inside QEMU's Ivy Bridge
+      - name: Translator, emulator, processes and signals inside QEMU's Ivy Bridge
         run: tests/check-emulated.sh build
       - name: Scripts
-        run: shellcheck -S warning scripts/*.sh tests/*.sh
-  licences:
+        run: shellcheck -S warning scripts/*.sh tests/*.sh packaging/arch/*.sh
+  arch:
+    # another compiler, another binutils, another QEMU, and the package that users install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36 # the packages in it are then updated, below
+    steps:
+      - name: Install the tools
+        run: pacman -Syu --noconfirm --needed git clang libbpf bpf linux-api-headers qemu-user > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Make the package from this commit, as an ordinary user
+        run: |
+          useradd -m -d /build builder
+          git config --global --add safe.directory "$PWD"
+          git clone -q --no-hardlinks . /build/source
+          cp -r packaging/arch /build/package
+          chown -R builder: /build
+          cd /build/package
+          # the same recipe that users run, with this commit in place of the published tag
+          sed -i "s|^source=.*|source=('ponte-v3::git+file:///build/source#commit=$(git -C /build/source rev-parse HEAD)')|" PKGBUILD
+          git config --system --add safe.directory '*'
+          sudo -u builder env SOURCE_DATE_EPOCH="$(git -C /build/source log -1 --format=%ct)" makepkg --noconfirm
+      - name: Install it, use it, remove it
+        run: packaging/arch/test-package.sh /build/package/ponte-v3-*-x86_64.pkg.tar.zst
+      - name: The same tests with these versions of the tools
+        run: make all tests && make check-portable && tests/check-emulated.sh build
+      - name: Keep the package
+        run: mkdir out && cp /build/package/ponte-v3-*-x86_64.pkg.tar.zst out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch-package
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+  licences-and-secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
+      - name: No secrets, in any commit
+        run: docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --no-banner --redact=100 /repo

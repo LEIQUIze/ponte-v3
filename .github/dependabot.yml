@@ -1,0 +1,10 @@
+# The only dependencies with versions in this repository are the actions, fixed by commit. This proposes updates, which CI then tests.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

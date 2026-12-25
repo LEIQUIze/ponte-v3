@@ -6,6 +6,7 @@ without AVX2 would help the most: nobody has tried them.
 ## Before you start
 
 - For anything larger than a small fix, open an issue first, so we can agree on the approach.
+- [MAINTAINING.md](MAINTAINING.md) says how changes are reviewed.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where to start reading and which files are risky to change.
 
 ## What a change needs

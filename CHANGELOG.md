@@ -30,5 +30,6 @@ First public release. Versions 1.0 and 1.1 were used on one machine only and wer
 - Whether a page can be read is now checked with a system call that sandboxes do not block.
 
 ### Added
+- `tests/test-manual.c` checks integer instructions and their flags against Intel's manual. Releases carry an Arch Linux package made and tested by GitHub.
 - `tests/check-emulated.sh` tests the translator on any x86-64 machine, inside QEMU's Ivy Bridge.
 - `PONTE_MEM=off` patches code through `mprotect` instead of `/proc/self/mem`.

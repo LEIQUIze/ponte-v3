@@ -8,6 +8,7 @@ Most of these need a processor with AVX and without AVX2. On anything newer the 
 | `make check-portable` | the decoder and the search for LZCNT and TZCNT agree with objdump on this machine's libraries | any x86-64 | 10 s |
 | `tests/check-emulated.sh build` | translator, emulator and search, with ponte inside QEMU's imitation of an Ivy Bridge, against its imitation of a Haswell | any x86-64 with `qemu-x86_64` 8 or later | 1 to 2 min |
 | `ROUNDS=1000 tests/compare-with-qemu.sh build` | the same 545 forms against QEMU, an independent implementation | old processor with `qemu-x86_64` | seconds to minutes |
+| `build/ponte-v3 --cpuid off build/test-manual` | 39 integer forms and their flags against the definitions in Intel's manual, with no other implementation involved | old processor | 1 s |
 | `build/ponte-v3 --cpuid off build/fuzz-fma 10000000 SEED` | double-precision FMA on adversarial operands | old processor | minutes |
 | `tests/compare-program.sh build [-l LIBRARIES] PROGRAM ...` | a real v3 program prints the same under ponte and under QEMU | old processor with `qemu-x86_64` | depends |
 | `tests/kernel-integration.sh V3DIR` | automatic starting, end to end | **as root, in a virtual machine** | 15 s |
@@ -19,6 +20,7 @@ The differential test takes two more arguments that select a rounding mode, FTZ 
 On an i3-3227U with kernel 7.3.9 and glibc 2.44, on 2026-12-25:
 
 - `make check`: 545 forms equal; 300,000 FMA draws, 0 differences; 2.8 million instructions decoded, 0 differences.
+- `test-manual`: 39 forms, 20,000 draws each, translator and emulator: 0 wrong.
 - `compare-with-qemu.sh`: 545 of 545 forms equal to QEMU 11.1.4.
 - `check-emulated.sh`: translator and emulator, 545 of 545 each.
 - `kernel-integration.sh`: 29 of 29, in a virtual machine with the same kernel; 2.1 to 2.5 microseconds per native program started.
@@ -50,8 +52,21 @@ A test that passes shows agreement on the operands it drew, not correctness in g
 - The first draft of 1.2.0 passed all the tests above, and a separate review, by another AI model instance, then broke it with a plain `fork`, a signal during `dlopen`, and two
   threads. `tests/test-process.c` exists since then.
 
+## When a reference is wrong
+
+A comparison proves something only if both sides look at the same thing and the reference is right. The first run on GitHub failed for two reasons, and neither was ponte:
+
+- **Tables in the middle of the code.** Ubuntu's OpenSSL keeps 177 KB of constants between its functions. `objdump` lists them as instructions, and its newer versions
+  read the byte `D5` as a prefix that older ones did not know: 259 differences with binutils 2.42, 544 with 2.47, none of them inside a function. `test-decode` now leaves a
+  table out, but only if an instruction reads it as memory, or takes its address and `objdump` finds bytes in it that are no instruction. Code written by hand still has to
+  agree: 13,531 instructions in that library. This is evidence, not certainty: handwritten code in the same gap as a table, that nothing in a known function calls or
+  points to, could still be left out. The test prints how much it left out and how much of that disagreed. `tests/tables.S` has one function for each case it must not lose.
+- **QEMU 8.2 gives BLSI the opposite carry flag.** `test-manual` was written to settle it. When a version of QEMU contradicts the manual, `check-emulated.sh` says so and
+  ignores its opinion about that instruction only.
+
 ## Continuous integration
 
-GitHub's machines have AVX2, so CI there runs `make check-portable` and `tests/check-emulated.sh`. That covers the translator, the emulator and the
+GitHub's machines have AVX2, so CI there runs `make check-portable` and `tests/check-emulated.sh`, in Ubuntu 24.04 and in Arch Linux: two versions each of the
+compiler, binutils and QEMU. It also makes the Arch package, installs it, and removes it. That covers the translator, the emulator and the
 search, but not CPUID interception, starting by the kernel, threads or speed. If you have an old processor, please also run `make check` and paste its
 output in the pull request.
