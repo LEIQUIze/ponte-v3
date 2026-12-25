@@ -54,13 +54,15 @@ A test that passes shows agreement on the operands it drew, not correctness in g
 
 ## When a reference is wrong
 
-A comparison proves something only if both sides look at the same thing and the reference is right. The first run on GitHub failed for two reasons, and neither was ponte:
+A comparison proves something only if both sides look at the same thing and the reference is right. The first runs on GitHub failed for three reasons, and none was ponte:
 
 - **Tables in the middle of the code.** Ubuntu's OpenSSL keeps 177 KB of constants between its functions. `objdump` lists them as instructions, and its newer versions
   read the byte `D5` as a prefix that older ones did not know: 259 differences with binutils 2.42, 544 with 2.47, none of them inside a function. `test-decode` now leaves a
   table out, but only if an instruction reads it as memory, or takes its address and `objdump` finds bytes in it that are no instruction. Code written by hand still has to
   agree: 13,531 instructions in that library. This is evidence, not certainty: handwritten code in the same gap as a table, that nothing in a known function calls or
   points to, could still be left out. The test prints how much it left out and how much of that disagreed. `tests/tables.S` has one function for each case it must not lose.
+- **`objdump` out of step.** Without symbols it can glue the end of a text to the first bytes of the next function. This was hidden on the computer where ponte was written,
+  because Arch Linux offers the symbols as a download and `objdump` used them. The tests no longer do, and the unwinding table tells them where functions really begin.
 - **QEMU 8.2 gives BLSI the opposite carry flag.** `test-manual` was written to settle it. When a version of QEMU contradicts the manual, `check-emulated.sh` says so and
   ignores its opinion about that instruction only.
 

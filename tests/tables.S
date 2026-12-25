@@ -42,6 +42,17 @@
     tzcnt %rdi, %rax
     ret
     .p2align 4
+    .ascii "text>"                  # without symbols, objdump reads ">", the zero and the first bytes of the function as one instruction
+    .byte 0
+    .byte 0x90, 0x66, 0x90
+    name tables_after_text
+    .cfi_startproc
+    sub %rdx, %rsi
+    sub %rdx, %rdi
+    mov %rcx, %r10
+    ret
+    .cfi_endproc
+    .p2align 4
     name tables_last
     .cfi_startproc
     nop

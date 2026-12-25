@@ -11,18 +11,24 @@
 //     and code otherwise.
 // Everything that is not a table has to agree, including code written by hand, which has no entry in the unwinding table. What was left out is printed, with
 // the number of disagreements in it, and the ranges go to the file DATA, for test-find.
+//
+// Without symbols, objdump can also glue the end of a text to the beginning of the function after it, and list the first instructions of the function out of
+// step. The unwinding table says where functions begin, so that is noticed: those lines are not compared until both agree on where an instruction begins, which
+// has to happen within 32 bytes.
 #include "load.h"
+#include <inttypes.h>
 typedef struct { uint64_t at; uint8_t b[15], n; } Line;
 static Line *line_; static size_t lines, room;
-enum { FUNCTION = 1, USED_AS_DATA = 2, JUMPED_TO = 4, DATA = 8, EXECUTABLE = 16, ADDRESS_TAKEN = 32, NO_INSTRUCTION = 64 };
+enum { FUNCTION = 1, USED_AS_DATA = 2, JUMPED_TO = 4, DATA = 8, EXECUTABLE = 16, ADDRESS_TAKEN = 32, NO_INSTRUCTION = 64, BEGINS = 128 };
 static bool transfers(const char *y) { return *y == 'j' || !strncmp(y, "call", 4) || !strncmp(y, "loop", 4); }
 int main(int c, char **v) {
     if (c < 2) return 2;
     Image m = load(v[1]); uint8_t *kind = calloc(m.size + 1, 1); if (!kind) return 2;
     for (uint32_t k = 0; k < m.f.n; k++) {
         const uint8_t *start = m.f.base + m.f.tab[2 * k], *fde = m.f.base + m.f.tab[2 * k + 1]; uint32_t size; memcpy(&size, fde + 12, 4);
-        if (start >= m.base && start + size <= m.base + m.size) for (uint32_t j = 0; j < size; j++) kind[start - m.base + j] |= FUNCTION;
+        if (start >= m.base && start + size <= m.base + m.size) for (uint32_t j = 0; j < size; j++) kind[start - m.base + j] |= j ? FUNCTION : FUNCTION | BEGINS;
     }
+    uint64_t begin = 0, ours = 0; bool lost = false; long out_of_step = 0, never = 0;  // where the function begins that objdump ran over, and our own next instruction in it
     for (int k = 0; k < m.n; k++) if (m.ph[k].p_type == PT_LOAD && m.ph[k].p_flags & PF_X) for (size_t j = 0; j < m.ph[k].p_filesz; j++) kind[m.ph[k].p_vaddr - m.low + j] |= EXECUTABLE;
     static char l[4096];
     while (fgets(l, sizeof l, stdin)) {
@@ -30,6 +36,11 @@ int main(int c, char **v) {
         if (lines == room) { room = room ? room * 2 : 1 << 16; line_ = realloc(line_, room * sizeof *line_); if (!line_) return 2; }
         Line *i = &line_[lines++]; memset(i, 0, sizeof *i); i->at = strtoull(l, 0, 16) - m.low; char *q = p + 2, *e;
         while (i->n < 15 && *q != ' ' && *q != '\t' && *q != '\n') { i->b[i->n++] = strtoul(q, &e, 16); q = e + 1; if (*e != ' ') break; }
+        while (lost && ours < i->at && ours + 15 < m.size) { Insn d; int r = decode(m.base + ours, 15, &d); if (r <= 0) { ours = m.size; break; } ours += r; }
+        if (lost && ours == i->at) lost = false;
+        if (lost && i->at - begin > 32) { printf("LOST at %" PRIx64 ": objdump and decode() do not agree on any instruction of the function there\n", begin + m.low); never++; lost = false; }
+        if (lost) { out_of_step++; i->n = 0; continue; }
+        for (int j = 1; j < i->n && i->at + j < m.size; j++) if (kind[i->at + j] & BEGINS) { lost = true; begin = ours = i->at + j; }
         char *t = strchr(p + 2, '\t');
         if (!t || strstr(t, "(bad)") || strstr(t, ".byte")) { i->n = 0; if (i->at < m.size) kind[i->at] |= NO_INSTRUCTION; continue; }  // objdump itself says so
         if (i->at < m.size && !strncmp(t + 1, "udb", 3)) kind[i->at] |= NO_INSTRUCTION;  // byte D6, undefined on purpose; objdump called it "(bad)" until 2.45
@@ -64,7 +75,7 @@ int main(int c, char **v) {
         if (r != n && bad++ < 12) printf("DIFFERS at %zx%s: %d here, %d in objdump, bytes %02x %02x %02x %02x\n", i->at + m.low, kind[i->at] & FUNCTION ? "" : " (outside known functions)", r, n, b[0], b[1], b[2], b[3]);
     }
     if (!total) { printf("FAIL %s: nothing was compared\n", m.name); return 1; }
-    printf("%s %s: %ld instructions (%ld VEX or EVEX, %ld outside known functions), %ld differences; left out: %zu bytes of tables, which objdump lists as %ld instructions, %ld of them different\n",
-           bad ? "FAIL" : "OK", m.name, total, vex, hand, bad, left_out, skipped, ignored);
-    return bad != 0;
+    printf("%s %s: %ld instructions (%ld VEX or EVEX, %ld outside known functions), %ld differences; left out: %zu bytes of tables, which objdump lists as %ld instructions, %ld of them different; %ld lines out of step\n",
+           bad || never ? "FAIL" : "OK", m.name, total, vex, hand, bad, left_out, skipped, ignored, out_of_step);
+    return bad || never;
 }
