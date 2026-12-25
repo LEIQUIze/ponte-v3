@@ -37,6 +37,18 @@ On an i3-3227U with kernel 7.3.9 and glibc 2.44, on 2026-12-25:
 - Polars, a multithreaded Python library that needs AVX2, FMA and BMI: two runs, both equal to QEMU's. Python's process pools by `fork`, `forkserver` and `spawn` also give the right results.
 - A Windows program under Wine: integer AVX2, FMA, LZCNT/TZCNT/PEXT in four threads, and a Windows exception.
 
+## The published package
+
+On 25 December 2026 we used the files of version 1.2.0 as a stranger would: in a new Arch Linux system (the official bootstrap image, in a container on the i3-3227U), from the public
+addresses, without an account.
+
+- Downloaded everything, checked `SHA256SUMS` and the signed statement of origin, installed the package, used it and removed it. Nothing was left behind.
+- brotli from CachyOS's x86-64-v3 packages stops there with `Illegal instruction`. Through `ponte-v3` it compressed and decompressed 3 MB, and gave back the same bytes.
+- Built the package again from `ponte-v3-1.2.0-arch-recipe.tar.gz`, `make check` included. Every installed file is identical, byte for byte; only makepkg's records of the building
+  computer (`.BUILDINFO`, `.MTREE`) differ. This needs the same versions of the compilers, and `SOURCE_DATE_EPOCH` set to the date of the commit.
+
+A container has no kernel of its own, so automatic starting was not part of this. The files that do it are identical to those that passed the 29 checks above.
+
 ## What is not tested
 
 - Any processor other than the i3-3227U.
