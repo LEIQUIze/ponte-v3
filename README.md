@@ -111,7 +111,7 @@ user-mode emulation, which translates everything. For native programs, the check
 - 95 runs of real x86-64-v3 programs (zstd, brotli, xz, gzip, FLAC, x264, dav1d, OpenSSL, SQLite, Python, ripgrep, gawk) give the right output, with
   their libraries inside and outside `/usr/lib`. The reference is QEMU running the same files for 92 of them, and an ordinary build for 3.
 - The search for LZCNT and TZCNT, which an old processor runs wrong without any error, agrees with objdump on 157 programs and libraries.
-- The decoder agrees with objdump on 27.6 million instructions, from 152 x86-64-v3 programs and libraries.
+- The decoder agrees with objdump on 23 million instructions: 144 files from x86-64-v3 packages, and 6 large ordinary libraries.
 - Translated double-precision FMA equals glibc's exact `fma()` on millions of adversarial operands.
 - `fork`, signals and threads around the translations have a test of their own, written after a separate review, by another AI model instance, broke an earlier draft.
 - 29 checks of automatic starting run in a virtual machine with a real kernel, setuid programs and sandboxes included.

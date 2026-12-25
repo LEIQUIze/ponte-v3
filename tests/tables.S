@@ -53,6 +53,21 @@
     ret
     .cfi_endproc
     .p2align 4
+    .byte 0x48, 0xb8                # the same, but for much longer: these two take the next eight bytes with them, which are eight instructions here
+    name tables_run_over
+    .cfi_startproc
+    push %rbx
+    push %rbp
+    nop
+    nop
+    nop
+    nop
+    pop %rbp
+    pop %rbx
+    lzcnt %rdi, %rax
+    ret
+    .cfi_endproc
+    .p2align 4
     name tables_last
     .cfi_startproc
     nop

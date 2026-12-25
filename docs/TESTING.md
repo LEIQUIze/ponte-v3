@@ -26,7 +26,8 @@ On an i3-3227U with kernel 7.3.9 and glibc 2.44, on 2026-12-25:
 - `kernel-integration.sh`: 29 of 29, in a virtual machine with the same kernel; 2.1 to 2.5 microseconds per native program started.
 - `test-process`: all right, through the command and through the loader that the kernel uses.
 - `fuzz-fma`: 10 million adversarial draws on this version and 118 million on its drafts, 0 differences. The 192 FMA forms in four MXCSR modes (three rounding modes, FTZ with DAZ): 0 differences.
-- `check-decode.sh` on 152 x86-64-v3 programs and libraries of CachyOS: 27.6 million instructions, 0 differences; 4,478 LZCNT and TZCNT, none missed, none extra.
+- `check-decode.sh` on 144 files of CachyOS's x86-64-v3 packages (programs, libraries, and many small modules of Python): 11.7 million instructions and 3,951 LZCNT and TZCNT. And on
+  6 large libraries of Arch Linux, compiled for any x86-64: 11.4 million and 223. No instruction differs, no LZCNT or TZCNT was missed, and none was found where there is none.
 - `test-find` on 157 programs and libraries, from LLVM to Blender's: 68,710 LZCNT and TZCNT, none missed, none extra.
 - 95 runs of CachyOS programs with their v3 libraries, twice each (libraries in an ordinary folder and under `/usr/lib`): brotli at all 12 levels, zstd,
   xz, gzip, FLAC, x264 and dav1d with and without assembly, OpenSSL digests and ciphers, SQLite, ripgrep, gawk, Python. 92 equal to QEMU's output for

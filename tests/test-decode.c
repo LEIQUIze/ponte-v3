@@ -25,6 +25,7 @@ static bool transfers(const char *y) { return *y == 'j' || !strncmp(y, "call", 4
 int main(int c, char **v) {
     if (c < 2) return 2;
     Image m = load(v[1]); uint16_t *kind = calloc(m.size + 1, sizeof *kind); if (!kind) return 2;
+    uint8_t *again = calloc(m.size + 1, 1); if (!again) return 2;  // for each function that objdump ran over: how many bytes until both agree
     for (uint32_t k = 0; k < m.f.n; k++) {
         const uint8_t *start = m.f.base + m.f.tab[2 * k], *fde = m.f.base + m.f.tab[2 * k + 1]; uint32_t size; memcpy(&size, fde + 12, 4);
         if (start >= m.base && start + size <= m.base + m.size) for (uint32_t j = 0; j < size; j++) kind[start - m.base + j] |= j ? FUNCTION : FUNCTION | BEGINS;
@@ -38,7 +39,7 @@ int main(int c, char **v) {
         Line *i = &line_[lines++]; memset(i, 0, sizeof *i); i->at = strtoull(l, 0, 16) - m.low; char *q = p + 2, *e;
         while (i->n < 15 && *q != ' ' && *q != '\t' && *q != '\n') { i->b[i->n++] = strtoul(q, &e, 16); q = e + 1; if (*e != ' ') break; }
         while (lost && ours < i->at && ours + 15 < m.size) { Insn d; int r = decode(m.base + ours, 15, &d); if (r <= 0) { ours = m.size; break; } ours += r; }
-        if (lost && ours == i->at) lost = false;
+        if (lost && ours == i->at) { lost = false; if (ours < m.size) again[begin] = ours - begin; }
         if (lost && i->at - begin > 32) { printf("LOST at %" PRIx64 ": objdump and decode() do not agree on any instruction of the function there\n", begin + m.low); never++; lost = false; }
         if (lost) { out_of_step++; i->n = 0; continue; }
         for (int j = 1; j < i->n && i->at + j < m.size; j++) if (kind[i->at + j] & BEGINS) { lost = true; begin = ours = i->at + j; kind[begin] |= RUN_OVER; }
@@ -58,7 +59,12 @@ int main(int c, char **v) {
     FILE *step = c > 3 ? fopen(v[3], "w") : NULL;
     for (size_t a = 0; a < m.size; a++) if (kind[a] & RUN_OVER) {
         if (step) fprintf(step, "%zx\n", a + m.low);
-        if (!(kind[a] & LISTED)) { printf("NOT COMPARED at %zx: objdump ran over the beginning of this function\n", a + m.low); never++; }
+        // every instruction until there has to be in the listing, as an instruction: one line alone says nothing about the next ones
+        for (size_t j = a; j <= a + again[a] && j < m.size;) {
+            Insn d; int r = decode(m.base + j, 15, &d);
+            if (r <= 0 || !(kind[j] & LISTED) || kind[j] & NO_INSTRUCTION) { printf("NOT COMPARED at %zx: objdump ran over the beginning of the function at %zx\n", j + m.low, a + m.low); never++; break; }
+            j += r;
+        }
     }
     if (step) fclose(step);
     FILE *out = c > 2 ? fopen(v[2], "w") : NULL; size_t left_out = 0;

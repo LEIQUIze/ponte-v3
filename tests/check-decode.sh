@@ -20,12 +20,14 @@ if [ $# = 0 ]; then
   [ -s "$T/step" ] || { echo "the test does not say where objdump was out of step"; r=1; }
   while read -r s; do from "$T/bare.so" "$s"; done < "$T/step" >> "$T/code"
   "$O/test-decode" "$T/bare.so" < "$T/code" > "$T/out" || { echo "the test does not accept a function that was listed again"; cat "$T/out"; r=1; }
-  { cat "$T/code"; printf '%s:\t90 90 90\tnop of three bytes, which does not exist\n' "$(head -1 "$T/step")"; } | "$O/test-decode" "$T/bare.so" > "$T/out" && { echo "the test is blind in a function that was listed again"; r=1; }
-  for s in tables_known:1 tables_orphan:1 tables_by_hand:1 tables_by_pointer:1 tables_by_prefix:1 tables_after_text:1 tables_last:1 tables_constants:0 tables_read:0; do
+  { objdump -d -w --insn-width=15 "$T/bare.so"; while read -r s; do from "$T/bare.so" "$s" | sed 1q; done < "$T/step"; } |"$O/test-decode" "$T/bare.so" > "$T/out" && { echo "the test accepts a function of which only the first instruction was listed again"; r=1; }
+  { cat "$T/code"; printf '%s:\t90 90 90\tnop of three bytes, which does not exist\n' "$(tail -1 "$T/step")"; } | "$O/test-decode" "$T/bare.so" > "$T/out" && { echo "the test is blind in a function that was listed again"; r=1; }
+  for s in tables_known:1 tables_orphan:1 tables_by_hand:1 tables_by_pointer:1 tables_by_prefix:1 tables_after_text:1 tables_run_over:1 tables_last:1 tables_constants:0 tables_read:0; do
     a=$(nm "$O/libtables.so" | awk -v n="${s%:*}" '$3 == n {print $1}')
     { objdump -d -w --insn-width=15 "$O/libtables.so"; printf '%s:\t90 90 90\tnop of three bytes, which does not exist\n' "$a"; } | "$O/test-decode" "$O/libtables.so" > "$T/out"; [ $? = "${s#*:}" ] || { echo "the test is blind at ${s%:*}"; cat "$T/out"; r=1; }
   done
   mapfile -t libs < <(ldconfig -p | awk '/x86-64/ && $1 ~ /^lib(c|m|crypto|stdc\+\+|zstd)\.so\.[0-9]+$/ {print $NF}' | sort -u)
+  [ ${#libs[@]} -ge 3 ] || { echo "only ${#libs[@]} of the system's libraries were found: that is not enough real code"; r=1; }
   set -- "$O/libtables.so" "$O/libsilent-a.so" "${libs[@]}"
 fi
 for l in "$@"; do
