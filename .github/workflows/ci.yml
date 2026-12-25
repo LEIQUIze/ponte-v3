@@ -37,7 +37,10 @@ jobs:
     container: archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36 # the packages in it are then updated, below
     steps:
       - name: Install the tools
-        run: pacman -Syu --noconfirm --needed git clang libbpf bpf linux-api-headers qemu-user > /dev/null
+        run: |
+          # this image leaves documentation out of every package; the computers of users do not
+          grep -rl '^NoExtract' /etc/pacman* | xargs -r sed -i '/^NoExtract/d'
+          pacman -Syu --noconfirm --needed git clang libbpf bpf linux-api-headers qemu-user > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

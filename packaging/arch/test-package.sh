@@ -9,7 +9,7 @@ is() { if [ "$2" = "$3" ]; then echo "right  $1"; else echo "WRONG  $1 (expected
 here() { find /usr /etc -path /usr/share/doc -prune -o -name '*ponte*' -print 2> /dev/null | sort; }
 is "nothing of ponte before" "$(here)" ""
 pacman -U --noconfirm "$P" > /tmp/install.log 2>&1; is "it installs" $? 0; is "without complaints" "$(grep -iE '^(error|warning)|command not found|No such file' /tmp/install.log)" ""
-is "every file is in place, unaltered" "$(pacman -Qkk ponte-v3 2>&1 | grep -c ', 0 altered files')" 1
+is "every file is in place, unaltered" "$(pacman -Qkk ponte-v3 2>&1 | grep -v '^ponte-v3: [0-9]* total files, 0 altered files$')" ""
 for f in /usr/bin/ponte-v3 /usr/lib/ponte-v3/{libponte_v3.so,ld-ponte-v3.so,ponte.bpf.o,kernel} /usr/lib/systemd/system/ponte-v3.service; do is "$f" "$([ -s "$f" ] && echo there)" there; done
 is "no service turned on by itself" "$(find /etc/systemd /usr/lib/systemd -name 'ponte*' -path '*wants*' | wc -l)" 0
 is "a native program still runs, and ld.so has nothing to say" "$(ponte-v3 echo hello 2>&1)" hello
