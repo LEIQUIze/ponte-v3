@@ -34,7 +34,9 @@ jobs:
           v=${TAG#v}
           # the package was made from this commit: the tag must still point to it
           [ "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_SHA^{commit}")" ] && [ "$(git ls-remote origin "refs/tags/$TAG^{}" "refs/tags/$TAG" | awk '{c = $1; if ($2 ~ /\^\{\}$/) p = $1} END {print p ? p : c}')" = "$(git rev-parse HEAD)" ] || { echo "the tag moved while this was running"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "this commit is not in the main branch"; exit 1; }
           grep -qx "pkgver=$v" packaging/arch/PKGBUILD || { echo "the PKGBUILD is not for version $v"; exit 1; }
+          grep -q "\"versionInfo\": \"$v\"" sbom.spdx.json || { echo "sbom.spdx.json is not for version $v"; exit 1; }
           grep -q "^## $v - " CHANGELOG.md || { echo "CHANGELOG.md has no entry for $v"; exit 1; }
           [ -e "out/ponte-v3-$v-"*.pkg.tar.zst ] || { echo "the package is not for version $v"; ls out; exit 1; }
           git archive --format=tar.gz --prefix="ponte-v3-$v/" -o "out/ponte-v3-$v.tar.gz" HEAD

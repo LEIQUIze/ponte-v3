@@ -34,7 +34,9 @@ sudo systemctl enable --now ponte-v3.service
 |---|---|
 | rodar um programa sem o ponte | `PONTE_V3=off programa` |
 | desligar tudo | `sudo systemctl disable --now ponte-v3` |
-| desinstalar | `sudo pacman -R ponte-v3` |
+| desinstalar | `systemctl --user disable --now ponte-v3-learn.path` (só se você ligou o aprendizado) e `sudo pacman -R ponte-v3` |
+
+Depois de desinstalar pode sobrar a pasta `~/.local/state/ponte-v3`, com as anotações do aprendizado; pode apagá-la.
 
 Para outras distribuições não há pacote, porque ninguém testou: veja como [compilar](README.md#install). Se algo der errado, comece por
 [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
@@ -44,5 +46,5 @@ Para outras distribuições não há pacote, porque ninguém testou: veja como [
 O que mais falta são relatos de **outros processadores**: há um [formulário](https://github.com/LEIQUIze/ponte-v3/issues/new/choose) para isso. [CONTRIBUTING.md](CONTRIBUTING.md)
 explica como contribuir, mesmo sem um processador antigo.
 
-Licença: [GPL-3.0-or-later](COPYING), com as exceções listadas em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). O projeto é feito com ajuda de IA, como explica
+Licença: [GPL-3.0-or-later](COPYING). A única exceção é `src/ponte.bpf.c`, que roda dentro do kernel e está sob a GPL-2.0-or-later. O projeto é feito com ajuda de IA, como explica
 [AUTHORS.md](AUTHORS.md).

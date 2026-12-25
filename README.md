@@ -58,9 +58,16 @@ To build the Arch package yourself, run `makepkg` in [`packaging/arch`](packagin
 
 To upgrade, install the new version and run `sudo systemctl restart ponte-v3`.
 
-**To remove it** on Arch Linux, run `sudo pacman -R ponte-v3`. If you installed from source, run `systemctl --user disable --now ponte-v3-learn.path`, `sudo systemctl disable --now ponte-v3` and
-`sudo make uninstall`. Nothing in your programs was changed, except for the `user.ponte-v3` attribute on those that you or the
-learning unit marked.
+**To remove it**, first turn off the learning unit if you turned it on, because the package manager cannot do that for your user. Then, on Arch Linux:
+
+```sh
+systemctl --user disable --now ponte-v3-learn.path
+sudo pacman -R ponte-v3
+```
+
+If you installed from source, replace the second line with `sudo systemctl disable --now ponte-v3` and `sudo make uninstall`. Two things stay behind, and both
+are harmless: the notes of the learning unit in `~/.local/state/ponte-v3`, which you can delete, and the `user.ponte-v3` attribute on the programs that you or that
+unit marked. Nothing else in your programs was changed.
 
 ## Use
 
@@ -104,7 +111,7 @@ user-mode emulation, which translates everything. For native programs, the check
 - 95 runs of real x86-64-v3 programs (zstd, brotli, xz, gzip, FLAC, x264, dav1d, OpenSSL, SQLite, Python, ripgrep, gawk) give the right output, with
   their libraries inside and outside `/usr/lib`. The reference is QEMU running the same files for 92 of them, and an ordinary build for 3.
 - The search for LZCNT and TZCNT, which an old processor runs wrong without any error, agrees with objdump on 157 programs and libraries.
-- The decoder agrees with objdump on 2.8 million instructions from glibc, libcrypto and libstdc++.
+- The decoder agrees with objdump on 27.6 million instructions, from 152 x86-64-v3 programs and libraries.
 - Translated double-precision FMA equals glibc's exact `fma()` on millions of adversarial operands.
 - `fork`, signals and threads around the translations have a test of their own, written after a separate review, by another AI model instance, broke an earlier draft.
 - 29 checks of automatic starting run in a virtual machine with a real kernel, setuid programs and sandboxes included.

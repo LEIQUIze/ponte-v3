@@ -26,6 +26,7 @@ On an i3-3227U with kernel 7.3.9 and glibc 2.44, on 2026-12-25:
 - `kernel-integration.sh`: 29 of 29, in a virtual machine with the same kernel; 2.1 to 2.5 microseconds per native program started.
 - `test-process`: all right, through the command and through the loader that the kernel uses.
 - `fuzz-fma`: 10 million adversarial draws on this version and 118 million on its drafts, 0 differences. The 192 FMA forms in four MXCSR modes (three rounding modes, FTZ with DAZ): 0 differences.
+- `check-decode.sh` on 152 x86-64-v3 programs and libraries of CachyOS: 27.6 million instructions, 0 differences; 4,478 LZCNT and TZCNT, none missed, none extra.
 - `test-find` on 157 programs and libraries, from LLVM to Blender's: 68,710 LZCNT and TZCNT, none missed, none extra.
 - 95 runs of CachyOS programs with their v3 libraries, twice each (libraries in an ordinary folder and under `/usr/lib`): brotli at all 12 levels, zstd,
   xz, gzip, FLAC, x264 and dav1d with and without assembly, OpenSSL digests and ciphers, SQLite, ripgrep, gawk, Python. 92 equal to QEMU's output for
@@ -62,7 +63,8 @@ A comparison proves something only if both sides look at the same thing and the 
   agree: 13,531 instructions in that library. This is evidence, not certainty: handwritten code in the same gap as a table, that nothing in a known function calls or
   points to, could still be left out. The test prints how much it left out and how much of that disagreed. `tests/tables.S` has one function for each case it must not lose.
 - **`objdump` out of step.** Without symbols it can glue the end of a text to the first bytes of the next function. This was hidden on the computer where ponte was written,
-  because Arch Linux offers the symbols as a download and `objdump` used them. The tests no longer do, and the unwinding table tells them where functions really begin.
+  because Arch Linux offers the symbols as a download and `objdump` used them. The tests no longer do. The unwinding table tells them where functions really begin, and a
+  function whose beginning `objdump` ran over is listed again from its first byte and compared like the others.
 - **QEMU 8.2 gives BLSI the opposite carry flag.** `test-manual` was written to settle it. When a version of QEMU contradicts the manual, `check-emulated.sh` says so and
   ignores its opinion about that instruction only.
 
