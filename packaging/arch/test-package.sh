@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # test-package.sh PACKAGE: installs the package, checks what it put on the system, and removes it. RUN IT AS ROOT IN A THROWAWAY CONTAINER OR VIRTUAL MACHINE.
 # It checks packaging only. Whether ponte works is for tests/check.sh (old processor) and tests/check-emulated.sh (anywhere).
-set -u; P=$(realpath "${1:?package}"); r=0; [ "$(id -u)" = 0 ] || { echo "run as root, in a container"; exit 2; }
+set -u; export LC_ALL=C; P=$(realpath "${1:?package}"); r=0; [ "$(id -u)" = 0 ] || { echo "run as root, in a container"; exit 2; }
 for t in strings pacman find; do command -v $t > /dev/null || { echo "$t is missing: nothing can be checked"; exit 2; }; done
 is() { if [ "$2" = "$3" ]; then echo "right  $1"; else echo "WRONG  $1 (expected '$3', got '$2')"; r=1; fi; }
 here() { find /usr /etc -path /usr/share/doc -prune -o -name '*ponte*' -print 2> /dev/null | sort; }

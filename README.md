@@ -6,7 +6,7 @@
 
 Run Linux programs compiled for **x86-64-v3** on processors that have AVX but not AVX2, such as Intel's Ivy Bridge (2012).
 
-**[Download](https://github.com/LEIQUIze/ponte-v3/releases)** · [Install](#install) · [Limits](#limits) · [Documentation](#documentation) · [Report a problem](https://github.com/LEIQUIze/ponte-v3/issues/new/choose)
+[Português](README.pt-BR.md) · **[Download](https://github.com/LEIQUIze/ponte-v3/releases)** · [Install](#install) · [Limits](#limits) · [Documentation](#documentation) · [Report a problem](https://github.com/LEIQUIze/ponte-v3/issues/new/choose)
 
 Some distributions and projects now ship programs that need AVX2, FMA, BMI1, BMI2, LZCNT and MOVBE. On an older processor they stop with
 `CPU ISA level is lower than required` or `Illegal instruction`. With ponte-v3 installed, they start like any other program: the parts that already
