@@ -42,8 +42,9 @@ On an i3-3227U with kernel 7.3.9 and glibc 2.44, on 2026-12-25:
 On 25 December 2026 we used the files of version 1.2.0 as a stranger would: in a new Arch Linux system (the official bootstrap image, in a container on the i3-3227U), from the public
 addresses, without an account.
 
-- Downloaded everything, checked `SHA256SUMS` and the signed statement of origin, installed the package, used it and removed it. Nothing was left behind.
-- brotli from CachyOS's x86-64-v3 packages stops there with `Illegal instruction`. Through `ponte-v3` it compressed and decompressed 3 MB, and gave back the same bytes.
+- Downloaded everything, checked `SHA256SUMS`, installed the package, used it and removed it. Nothing was left behind. The signed statement of origin was checked outside that system, with
+  `gh attestation verify`: all five files are right.
+- brotli from CachyOS's x86-64-v3 packages stops there with `Illegal instruction`. Through `ponte-v3` it compressed and decompressed 2.2 MB, and gave back the same bytes.
 - Built the package again from `ponte-v3-1.2.0-arch-recipe.tar.gz`, `make check` included. Every installed file is identical, byte for byte; only makepkg's records of the building
   computer (`.BUILDINFO`, `.MTREE`) differ. This needs the same versions of the compilers, and `SOURCE_DATE_EPOCH` set to the date of the commit.
 
