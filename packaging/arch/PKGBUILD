@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 LEIQUIze
+# SPDX-License-Identifier: GPL-3.0-or-later
+# shellcheck shell=bash disable=SC2034,SC2154
+# Maintainer: LEIQUIze <176964430+LEIQUIze@users.noreply.github.com>
+pkgname=ponte-v3
+pkgver=1.2.0
+pkgrel=1
+pkgdesc="Run x86-64-v3 programs on processors with AVX and without AVX2, translating only the missing instructions"
+arch=(x86_64)
+url="https://github.com/LEIQUIze/ponte-v3"
+license=("GPL-3.0-or-later AND GPL-2.0-or-later")
+depends=(bash bpf glibc systemd zstd)
+makedepends=(clang git libbpf linux-api-headers)
+optdepends=('libnotify: desktop notice when a program has been prepared')
+install=ponte-v3.install
+options=(!debug strip)
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP) # the tag names the commit; compare the release's SHA256SUMS if you build from the archive
+
+build() {
+  unset CFLAGS CXXFLAGS LDFLAGS # the library runs inside other programs and needs exactly the flags in the Makefile
+  make -C ponte-v3 all tests
+}
+
+check() { make -C ponte-v3 check; }
+
+package() {
+  make -C ponte-v3 install DESTDIR="$pkgdir"
+  install -Dm644 ponte-v3/{README,COPYRIGHT,THIRD_PARTY_NOTICES}.md -t "$pkgdir/usr/share/doc/$pkgname"
+}

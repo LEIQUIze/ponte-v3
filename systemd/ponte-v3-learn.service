@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 LEIQUIze
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=ponte-v3: prepares the program that has just crashed for lack of a processor instruction
+# several crashes in a row must not turn the learning off
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ponte-v3 --learn

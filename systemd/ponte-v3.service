@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 LEIQUIze
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=ponte-v3: x86-64-v3 programs start with no special command
+Documentation=file:/usr/lib/ponte-v3/kernel
+# systemd-binfmt clears every registration when it restarts (packages such as Wine restart it on upgrade): this unit restarts with it
+After=systemd-binfmt.service sys-fs-bpf.mount
+PartOf=systemd-binfmt.service
+ConditionCPUFeature=avx
+ConditionCPUFeature=!avx2
+ConditionKernelCommandLine=!ponte.v3=off
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/ponte-v3/kernel on
+ExecStop=/usr/lib/ponte-v3/kernel off
+
+[Install]
+WantedBy=multi-user.target

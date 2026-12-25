@@ -1,0 +1,32 @@
+# Runs only when a maintainer pushes a version tag. Publishes the source archive and its checksum. Anyone can reproduce the archive, with the same version of Git:
+#   git archive --format=tar.gz --prefix=ponte-v3-VERSION/ vVERSION | sha256sum
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libbpf-dev linux-libc-dev qemu-user
+      - name: Build and test
+        run: make all tests check-portable && tests/check-emulated.sh build
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          name="ponte-v3-${TAG#v}"
+          git archive --format=tar.gz --prefix="$name/" -o "$name.tar.gz" "$TAG"
+          sha256sum "$name.tar.gz" > SHA256SUMS
+          awk -v v="${TAG#v}" '/^## /{p = index($2, v) == 1} p' CHANGELOG.md > notes.md
+          gh release create "$TAG" "$name.tar.gz" SHA256SUMS --verify-tag --title "$name" --notes-file notes.md

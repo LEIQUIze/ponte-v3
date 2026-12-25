@@ -1,0 +1,8 @@
+/build/
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/ponte-v3/
+*.pkg.tar.*
+core
+*.core
+core.*

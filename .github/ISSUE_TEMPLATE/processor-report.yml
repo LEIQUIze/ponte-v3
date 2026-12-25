@@ -1,0 +1,21 @@
+name: Result on another processor
+description: You tried ponte-v3 on a processor other than the i3-3227U, whether it worked or not
+body:
+  - type: input
+    id: cpu
+    attributes:
+      label: Processor
+      description: The "model name" line of /proc/cpuinfo
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of make check
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else (programs tried, speed, surprises)

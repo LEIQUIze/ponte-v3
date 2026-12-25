@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 LEIQUIze
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=ponte-v3: notices when a program crashes for lack of a processor instruction
+ConditionCPUFeature=!avx2
+
+[Path]
+PathChanged=/var/lib/systemd/coredump
+
+[Install]
+WantedBy=default.target

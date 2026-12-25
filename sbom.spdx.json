@@ -1,0 +1,47 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "ponte-v3-1.2.0",
+  "documentNamespace": "https://github.com/LEIQUIze/ponte-v3/sbom/1.2.0",
+  "creationInfo": {
+    "created": "2026-12-25T00:00:00Z",
+    "creators": ["Person: LEIQUIze"],
+    "comment": "Written by hand. We know of no third-party code in the source archive (see COPYRIGHT.md); the dependencies come from the distribution, in whatever version it ships."
+  },
+  "documentDescribes": ["SPDXRef-ponte-v3"],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-ponte-v3",
+      "name": "ponte-v3",
+      "versionInfo": "1.2.0",
+      "supplier": "Person: LEIQUIze",
+      "downloadLocation": "git+https://github.com/LEIQUIze/ponte-v3.git@v1.2.0",
+      "homepage": "https://github.com/LEIQUIze/ponte-v3",
+      "filesAnalyzed": false,
+      "licenseDeclared": "GPL-3.0-or-later AND GPL-2.0-or-later",
+      "licenseConcluded": "GPL-3.0-or-later AND GPL-2.0-or-later",
+      "licenseComments": "Only src/ponte.bpf.c, which runs inside the kernel, is GPL-2.0-or-later.",
+      "copyrightText": "Copyright (C) 2026 LEIQUIze, to the extent that copyright subsists. See COPYRIGHT.md."
+    },
+    { "SPDXID": "SPDXRef-glibc", "name": "glibc", "versionInfo": "NOASSERTION", "downloadLocation": "https://www.gnu.org/software/libc/", "filesAnalyzed": false, "licenseDeclared": "LGPL-2.1-or-later", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-libbpf", "name": "libbpf", "versionInfo": "NOASSERTION", "downloadLocation": "https://github.com/libbpf/libbpf", "filesAnalyzed": false, "licenseDeclared": "LGPL-2.1-only OR BSD-2-Clause", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-linux-headers", "name": "linux-api-headers", "versionInfo": "NOASSERTION", "downloadLocation": "https://www.kernel.org/", "filesAnalyzed": false, "licenseDeclared": "GPL-2.0-only WITH Linux-syscall-note", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-gcc", "name": "gcc", "versionInfo": "NOASSERTION", "downloadLocation": "https://gcc.gnu.org/", "filesAnalyzed": false, "licenseDeclared": "GPL-3.0-or-later WITH GCC-exception-3.1", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-clang", "name": "clang", "versionInfo": "NOASSERTION", "downloadLocation": "https://llvm.org/", "filesAnalyzed": false, "licenseDeclared": "Apache-2.0 WITH LLVM-exception", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-bpftool", "name": "bpftool", "versionInfo": "NOASSERTION", "downloadLocation": "https://github.com/libbpf/bpftool", "filesAnalyzed": false, "licenseDeclared": "GPL-2.0-only OR BSD-2-Clause", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-systemd", "name": "systemd", "versionInfo": "NOASSERTION", "downloadLocation": "https://systemd.io/", "filesAnalyzed": false, "licenseDeclared": "LGPL-2.1-or-later", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-zstd", "name": "zstd", "versionInfo": "NOASSERTION", "downloadLocation": "https://facebook.github.io/zstd/", "filesAnalyzed": false, "licenseDeclared": "BSD-3-Clause OR GPL-2.0-only", "licenseConcluded": "NOASSERTION", "copyrightText": "NOASSERTION" }
+  ],
+  "relationships": [
+    { "spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-ponte-v3", "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-glibc" },
+    { "spdxElementId": "SPDXRef-libbpf", "relationshipType": "BUILD_DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-linux-headers", "relationshipType": "BUILD_DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-gcc", "relationshipType": "BUILD_TOOL_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-clang", "relationshipType": "BUILD_TOOL_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-bpftool", "relationshipType": "RUNTIME_DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-systemd", "relationshipType": "RUNTIME_DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" },
+    { "spdxElementId": "SPDXRef-zstd", "relationshipType": "RUNTIME_DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-ponte-v3" }
+  ]
+}

@@ -1,0 +1,13 @@
+version = 1
+
+# Files that cannot carry a header of their own. Every source file states its licence in its first lines.
+[[annotations]]
+path = [
+  "*.md",
+  "docs/**.md",
+  ".gitignore",
+  ".github/**",
+  "sbom.spdx.json",
+]
+SPDX-FileCopyrightText = "2026 LEIQUIze"
+SPDX-License-Identifier = "GPL-3.0-or-later"

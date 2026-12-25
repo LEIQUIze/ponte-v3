@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 LEIQUIze
+# SPDX-License-Identifier: GPL-3.0-or-later
+# shellcheck shell=bash
+post_install() {
+  echo "To start x86-64-v3 programs automatically:   sudo systemctl enable --now ponte-v3.service"
+  echo "To learn from crashes, as your user:         systemctl --user enable --now ponte-v3-learn.path"
+}
+post_upgrade() {
+  systemctl daemon-reload 2> /dev/null
+  systemctl try-restart ponte-v3.service 2> /dev/null
+  true
+}
+pre_remove() {
+  systemctl disable --now ponte-v3.service 2> /dev/null
+  true
+}

@@ -1,0 +1,39 @@
+name: Something does not work
+description: A program misbehaves, or ponte-v3 does not build or start
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach core dumps or whole logs: they may hold private data. For a security problem, use the "Report a vulnerability" button in the Security tab.
+  - type: input
+    id: cpu
+    attributes:
+      label: Processor
+      description: The "model name" line of /proc/cpuinfo
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution, kernel and glibc
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you ran, what you expected, and what happened
+    validations:
+      required: true
+  - type: dropdown
+    id: slow
+    attributes:
+      label: Does it still happen with PONTE_SLOW=on?
+      description: "PONTE_SLOW=on ponte-v3 program: this tells the translator from everything else"
+      options: ["Yes", "No", "I could not try"]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Output of PONTE_LOG=on ponte-v3 program
+      render: text

@@ -1,0 +1,37 @@
+# Builds and tests every change. It has no secrets and only read access, so pull requests from strangers are safe to run.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libbpf-dev linux-libc-dev qemu-user shellcheck
+      - name: Build
+        run: make all tests
+      - name: Decoder against objdump
+        run: make check-portable
+      - name: Translator and emulator inside QEMU's Ivy Bridge
+        run: tests/check-emulated.sh build
+      - name: Scripts
+        run: shellcheck -S warning scripts/*.sh tests/*.sh
+  licences:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
