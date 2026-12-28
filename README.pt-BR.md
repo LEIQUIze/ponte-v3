@@ -1,45 +1,80 @@
-# ponte-v3
+# Ponte-v3 — programas x86-64-v3 no Linux sem AVX2
 
-[English](README.md) (página principal e mais atualizada) · **[Baixar](https://github.com/LEIQUIze/ponte-v3/releases)** · [Relatar um problema](https://github.com/LEIQUIze/ponte-v3/issues/new/choose) (pode ser em português)
+[English](README.md) · [Compatibilidade](#instrução-ilegal-no-linux) · [Diagnóstico](docs/TROUBLESHOOTING.pt-BR.md) · [Instalação](#instalar-no-arch-linux) · [Remoção](#remover) · [Segurança](SECURITY.md)
 
-Roda programas de Linux compilados para **x86-64-v3** (AVX2, FMA, BMI) em processadores que têm AVX mas não têm AVX2, como os Intel Ivy Bridge de 2012. São os programas que hoje
-param com `CPU ISA level is lower than required` ou `Illegal instruction`. Só as instruções que faltam são traduzidas; o resto continua nativo.
+Se um programa Linux exige AVX2 e sua CPU tem AVX, mas não AVX2, procure primeiro uma compilação compatível. Quando só há um binário x86-64-v3, a Ponte pode traduzir instruções como AVX2, FMA e BMI e deixar o restante rodar nativamente. Os testes cobrem um único processador Intel Ivy Bridge.
 
-**É tradução, não suporte de hardware.** O processador não ganha AVX2. Os programas testados dão o resultado certo, alguns na velocidade nativa e outros a menos da metade dela.
+> **Prévia experimental v1.2.0 — risco de resultado incorreto sem aviso.** Evite dados importantes, JIT e plug-ins carregados depois da inicialização. Confira os [limites](#antes-de-instalar-leia-isto). Se a saída divergir, pare e [relate em privado](SECURITY.md).
 
-**Serve para você?** Rode `grep -o -w -m1 avx2 /proc/cpuinfo`. Se aparecer `avx2`, você não precisa disto. Se não aparecer nada, mas `grep -o -w -m1 avx /proc/cpuinfo` mostrar
-`avx`, pode ajudar.
+## Instrução ilegal no Linux
+
+| Sintoma | Primeiro passo |
+|---|---|
+| `CPU ISA level is lower than required` | Confira se o programa ou uma biblioteca exige v3 ou v4. A Ponte não cobre v4. |
+| `Illegal instruction` (SIGILL) | Confira os requisitos e as bibliotecas. Só a mensagem não prova que falta AVX2. |
+| O programa abre, mas o resultado muda | Descarte a saída e siga o [diagnóstico de erro silencioso](docs/TROUBLESHOOTING.pt-BR.md#resultado-incorreto). |
+
+Confira as instruções que o Linux expõe à aplicação.
+
+```sh
+grep -m1 '^flags' /proc/cpuinfo
+```
+
+Com `avx2`, procure outra causa antes de usar a Ponte. Sem `avx`, esta versão não serve. Ter `avx` sem `avx2` é só um primeiro filtro. A compilação usa F16C e FSGSBASE. Sandy Bridge exigiria mudanças e os processadores AMD não foram testados.
+
+## Como funciona a emulação de AVX2
+
+A Ponte traduz sequências de instruções ausentes para código que a CPU consegue executar. Um [emulador por software](docs/ARCHITECTURE.md) trata as instruções que o tradutor não consegue processar. A CPU continua sem AVX2 nativo.
 
 ## Antes de instalar, leia isto
 
-O Ivy Bridge não recusa duas dessas instruções (LZCNT e TZCNT): ele as executa **com outro resultado e sem nenhum erro**. O ponte precisa achar cada uma antes que ela rode. Nos
+O Ivy Bridge não recusa duas dessas instruções (LZCNT e TZCNT): ele as executa **com outro resultado e sem nenhum erro**. A Ponte precisa achar cada uma antes que ela rode. Nos
 157 programas e bibliotecas testados nenhuma escapou, mas isso é evidência, não prova, e há situações conhecidas em que a busca pode chegar tarde. Elas estão em
-[Limits](README.md#limits). Para resultados que importam, compare com uma versão comum do programa pelo menos uma vez.
+[Limits](README.md#limits). Use uma versão nativa para resultados importantes.
 
-O projeto é **experimental** e foi testado em um único processador (i3-3227U).
+O projeto é **experimental**. No i3-3227U com Arch Linux, kernel 7.3 e glibc 2.44, foram verificadas 545 formas de instrução e 95 execuções de programas. O QEMU foi a referência de 92 execuções e versões comuns das outras três. Veja os [métodos e limites](docs/TESTING.md).
 
 ## Instalar no Arch Linux
 
-Baixe o pacote e o `SHA256SUMS` da [versão mais recente](https://github.com/LEIQUIze/ponte-v3/releases) e rode:
+O início automático exige systemd, `cpuid_fault` e um kernel com `CONFIG_BINFMT_MISC_BPF`. A biblioteca altera o código em memória. A ativação do serviço afeta o sistema inteiro. Use uma máquina de teste com glibc comum. Binários estáticos, glibc compilada para v3 e AVX-512 ficam de fora.
+
+Em uma pasta vazia, baixe o pacote abaixo e `SHA256SUMS` da [prévia v1.2.0](https://github.com/LEIQUIze/ponte-v3/releases/tag/v1.2.0). Só instale se aparecer `OK` para o pacote exato.
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-sudo pacman -U ponte-v3-*-x86_64.pkg.tar.zst
-sudo systemctl enable --now ponte-v3.service
 ```
 
-`ponte-v3 --status` deve dizer `automatic starting: on`. Daí em diante não há nada a fazer: o programa que antes era recusado simplesmente abre.
+```sh
+sudo pacman -U ponte-v3-1.2.0-1-x86_64.pkg.tar.zst
+```
+
+Para um teste manual em uma CPU compatível, use `ponte-v3 programa` com o caminho de um executável confiável no lugar de `programa`. Evite JIT. Para ativar o início automático no sistema de teste, rode
+
+```sh
+sudo systemctl enable --now ponte-v3.service
+ponte-v3 --status
+```
+
+`automatic starting: on` confirma o registro. Se estiver desligado, veja [como interpretar o estado](docs/TROUBLESHOOTING.pt-BR.md#início-automático). Compare a saída de um programa v3 conhecido com a de uma compilação nativa para a mesma entrada descartável. Se divergir, pare e [relate em privado](SECURITY.md), sem anexar despejos de memória.
+
+O aprendizado opcional pode examinar vários despejos de memória recentes do próprio usuário após `SIGILL` e marcar executáveis elegíveis para tradução automática. A análise é local. Para ativá-lo, use `systemctl --user enable --now ponte-v3-learn.path`.
+
+## Remover
+
+Para pular a tradução automática durante um boot, acrescente `ponte.v3=off` à linha do kernel.
 
 | Para | Rode |
 |---|---|
-| rodar um programa sem o ponte | `PONTE_V3=off programa` |
-| desligar tudo | `sudo systemctl disable --now ponte-v3` |
+| pular a tradução automática uma vez | `PONTE_V3=off programa` |
+| desativar o início automático | `sudo systemctl disable --now ponte-v3` |
 | desinstalar | `systemctl --user disable --now ponte-v3-learn.path` (só se você ligou o aprendizado) e `sudo pacman -R ponte-v3` |
 
-Depois de desinstalar pode sobrar a pasta `~/.local/state/ponte-v3`, com as anotações do aprendizado; pode apagá-la.
+Após a remoção, pode ficar o arquivo de controle do aprendizado em `$XDG_STATE_HOME/ponte-v3`, por padrão `~/.local/state/ponte-v3`. O horário de modificação indica a última verificação. As marcações `user.ponte-v3` ficam nos executáveis. Para retirar uma, use `ponte-v3 --forget programa` antes de desinstalar.
 
-Para outras distribuições não há pacote, porque ninguém testou: veja como [compilar](README.md#install). Se algo der errado, comece por
-[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+O pré-lançamento só oferece pacote para Arch Linux. Em outras distribuições, veja como [compilar](README.md#install). Se algo der errado, comece por
+[diagnóstico em português](docs/TROUBLESHOOTING.pt-BR.md).
+
+[Arquitetura](docs/ARCHITECTURE.md) · [Histórico de versões](CHANGELOG.md) · [Política de segurança](SECURITY.md)
 
 ## Ajudar
 

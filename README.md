@@ -1,28 +1,36 @@
-# ponte-v3
+# Ponte-v3 — x86-64-v3 Linux programs on CPUs without AVX2
 
-[![ci](https://github.com/LEIQUIze/ponte-v3/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LEIQUIze/ponte-v3/actions/workflows/ci.yml)
-[![version](https://img.shields.io/github/v/release/LEIQUIze/ponte-v3?include_prereleases&label=version)](https://github.com/LEIQUIze/ponte-v3/releases)
-[![licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](COPYING)
+[Português do Brasil](README.pt-BR.md) · [Compatibility](#status) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Install](#install) · [Remove](#remove) · [Security](SECURITY.md)
 
-Run Linux programs compiled for **x86-64-v3** on processors that have AVX but not AVX2, such as Intel's Ivy Bridge (2012).
+If a Linux program requires AVX2 and your CPU has AVX but lacks AVX2, try a compatible native build first. When only an x86-64-v3 binary is available, Ponte-v3 can translate missing instructions such as AVX2, FMA and BMI while the rest runs natively. Tests cover one Intel Ivy Bridge processor.
 
-[Português](README.pt-BR.md) · **[Download](https://github.com/LEIQUIze/ponte-v3/releases)** · [Install](#install) · [Limits](#limits) · [Documentation](#documentation) · [Report a problem](https://github.com/LEIQUIze/ponte-v3/issues/new/choose)
+> **Experimental pre-release v1.2.0 — silent wrong results are possible.** Avoid valuable data, JITs and late-loaded plug-ins. Read the [limits](#limits). If output differs, stop and [report privately](SECURITY.md).
 
-Some distributions and projects now ship programs that need AVX2, FMA, BMI1, BMI2, LZCNT and MOVBE. On an older processor they stop with
-`CPU ISA level is lower than required` or `Illegal instruction`. With ponte-v3 installed, they start like any other program: the parts that already
-run natively stay native, and only the missing instructions are translated, once, into equivalent AVX1, SSE4.2 and integer code.
+## Illegal instruction on Linux
 
-**This is translation, not hardware support.** Your processor does not gain AVX2. Tested programs give the right results, some at native speed and some
-at less than half of it. It also has one serious kind of limit, which you should [read before relying on it](#limits). ("Ponte" is Portuguese for "bridge".)
+| Symptom | First check |
+|---|---|
+| `CPU ISA level is lower than required` | Check which ISA level the program or a library requires. This translator does not cover v4. |
+| `Illegal instruction` (SIGILL) | Check the build requirements and libraries. The signal alone cannot identify missing AVX2. |
+| The program starts but output changes | Discard the output and follow the [silent error checklist](docs/TROUBLESHOOTING.md#wrong-results). |
 
-**Is it for you?** Run `grep -o -w -m1 avx2 /proc/cpuinfo`. If it prints `avx2`, you do not need this. If it prints nothing, and
-`grep -o -w -m1 avx /proc/cpuinfo` prints `avx`, it may help.
+Check which CPU features Linux exposes to the application.
+
+```sh
+grep -m1 '^flags' /proc/cpuinfo
+```
+
+Already have `avx2`? Investigate other causes first. No `avx`? This build is unsuitable. AVX without AVX2 is only a first filter. Check the hardware and build constraints below.
+
+## How AVX2 emulation works
+
+Ponte translates sequences of missing instructions into code the CPU can execute. A [software emulator](docs/ARCHITECTURE.md) handles instructions the translator cannot process. This does not add hardware AVX2 support. Some instructions can produce the wrong result without triggering `SIGILL`, so compare the output with a native reference.
 
 ## Status
 
-**Experimental.** Releases are pre-releases until people have confirmed it on more than one processor.
+The [v1.2.0 pre-release](https://github.com/LEIQUIze/ponte-v3/releases/tag/v1.2.0) has one tested configuration. See the [test results and gaps](docs/TESTING.md).
 
-| | |
+| Hardware | Evidence |
 |---|---|
 | Developed and tested on | Intel Core i3-3227U (Ivy Bridge), Arch Linux, kernel 7.3, glibc 2.44 |
 | Other processors with AVX and without AVX2 (Sandy Bridge, AMD Bulldozer to Steamroller, Jaguar) | **untested**; the build targets Ivy Bridge and uses FSGSBASE and F16C, so Sandy Bridge would need changes |
@@ -31,47 +39,58 @@ at less than half of it. It also has one serious kind of limit, which you should
 
 ## Install
 
-**Arch Linux:** download `ponte-v3-…-x86_64.pkg.tar.zst` and `SHA256SUMS` from the [latest release](https://github.com/LEIQUIze/ponte-v3/releases), then:
+**Arch Linux** · Use a test system with ordinary glibc. Automatic startup affects the whole system and requires systemd, `cpuid_fault` and a kernel with `CONFIG_BINFMT_MISC_BPF`. Static binaries and v3-only glibc are out of scope.
+
+Download the package below and `SHA256SUMS` from [pre-release v1.2.0](https://github.com/LEIQUIze/ponte-v3/releases/tag/v1.2.0) into an empty directory. Missing files are skipped. Continue only if the exact package reports `OK`.
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-sudo pacman -U ponte-v3-*-x86_64.pkg.tar.zst
-sudo systemctl enable --now ponte-v3.service
-systemctl --user enable --now ponte-v3-learn.path      # optional: learn from crashes
 ```
 
-**Check that it works:** `ponte-v3 --status` should say `automatic starting: on`. Then start a program that used to be refused.
+```sh
+sudo pacman -U ponte-v3-1.2.0-1-x86_64.pkg.tar.zst
+```
 
-**Other distributions:** there are no packages for them, because nobody has tested any. Build from source; you need gcc, clang, make, libbpf headers, bpftool,
-zstd and systemd:
+For a one-off manual test on a compatible CPU, run `ponte-v3 program` with a trusted executable in place of `program`. Avoid JITs. To opt into system-wide automatic startup on a test machine, run
+
+```sh
+sudo systemctl enable --now ponte-v3.service
+ponte-v3 --status
+```
+
+`automatic starting: on` confirms registration. If it stays off, see [startup checks](docs/TROUBLESHOOTING.md#automatic-startup). Compare a known v3 program’s output with a native build on the same disposable input. If they differ, stop and [report privately](SECURITY.md) without core dumps.
+
+Optional crash learning can inspect several of your recent local core dumps after `SIGILL` and mark eligible executables for automatic translation. Enable it with `systemctl --user enable --now ponte-v3-learn.path` only if you want that behavior.
+
+### Build from source
+
+v1.2.0 ships an Arch package only. Other distributions are untested. Building requires GCC, Clang, make, libbpf headers, bpftool, zstd and systemd.
 
 ```sh
 make
 make check                 # on the old processor: about 30 seconds
 sudo make install
 sudo systemctl daemon-reload
-sudo systemctl enable --now ponte-v3.service
-systemctl --user enable --now ponte-v3-learn.path      # optional: learn from crashes
 ```
 
 To build the Arch package yourself, run `makepkg` in [`packaging/arch`](packaging/arch).
 
-To upgrade, install the new version and run `sudo systemctl restart ponte-v3`.
+If automatic startup was enabled, restart it after upgrading with `sudo systemctl restart ponte-v3`.
 
-**To remove it**, first turn off the learning unit if you turned it on, because the package manager cannot do that for your user. Then, on Arch Linux:
+## Remove
+
+To skip automatic translation for one boot, append `ponte.v3=off` to the kernel command line. For permanent removal, first turn off the learning unit if you turned it on, because the package manager cannot do that for your user. Skip the first command below if learning was never enabled. On Arch Linux:
 
 ```sh
 systemctl --user disable --now ponte-v3-learn.path
 sudo pacman -R ponte-v3
 ```
 
-If you installed from source, replace the second line with `sudo systemctl disable --now ponte-v3` and `sudo make uninstall`. Two things stay behind, and both
-are harmless: the notes of the learning unit in `~/.local/state/ponte-v3`, which you can delete, and the `user.ponte-v3` attribute on the programs that you or that
-unit marked. Nothing else in your programs was changed.
+If you installed from source, replace the pacman command with `sudo systemctl disable --now ponte-v3` and `sudo make uninstall`. The learning unit can leave a timestamp file at `$XDG_STATE_HOME/ponte-v3` (default `~/.local/state/ponte-v3`). Its modification time records the last check. The `user.ponte-v3` attribute can remain on marked executables. To remove a mark, run `ponte-v3 --forget program` before uninstalling.
 
 ## Use
 
-Nothing, in most cases. With the service on, a program marked as x86-64-v3 by its compiler just starts.
+With the service on, eligible compiler-marked binaries can start automatically. Replace `program` with the executable path. Avoid manual mode for JITs.
 
 | To | Run |
 |---|---|
@@ -79,14 +98,10 @@ Nothing, in most cases. With the service on, a program marked as x86-64-v3 by it
 | remember a program that uses v3 without saying so (common in Rust) | `ponte-v3 --remember program` |
 | undo that | `ponte-v3 --forget program` |
 | run one program through ponte by hand | `ponte-v3 program arguments` |
-| run a program without ponte | `PONTE_V3=off program` |
-| turn everything off | `sudo systemctl disable --now ponte-v3`, or `ponte.v3=off` on the kernel command line |
+| bypass automatic translation once | `PONTE_V3=off program` |
+| disable automatic startup | `sudo systemctl disable --now ponte-v3`, or `ponte.v3=off` on the kernel command line |
 
-Automatic starting needs a kernel with `CONFIG_BINFMT_MISC_BPF` (7.x). On other kernels the `ponte-v3 program` command still works.
-
-It does **not** happen by itself for static programs, AppImages, Windows programs under Wine, setuid programs (ponte refuses to enter them, on
-purpose) and programs inside Flatpak. `ponte-v3 wine program.exe` works by hand, `ponte-v3 ./Program.AppImage` should too (untested), and static programs do
-not work at all.
+Without kernel integration, a manual test may still be possible on a compatible CPU. Static binaries are unsupported. Automatic startup excludes setuid programs and does not cover AppImages, Windows programs under Wine or programs inside Flatpak. Do not assume that a game or a JIT is safe to run manually.
 
 ## How fast
 
@@ -135,7 +150,7 @@ that is evidence, not proof, and there are places where the search can arrive to
 - an LZCNT right after data placed in the middle of code, which only handwritten assembly does. The opposite can happen too: a constant in the middle
   of code that holds the same bytes would be changed.
 
-For results that matter, compare with an ordinary build at least once.
+Use a native build for results that matter.
 
 The others:
 
@@ -146,9 +161,11 @@ The others:
   code sees the patches.
 - Libraries that choose their routines while they load (IFUNC) see the v3 level, and pick the routines that have to be translated: right, but slower.
 - The program's glibc must be an ordinary one. A system or container where glibc itself was compiled for x86-64-v3 does not work.
-- Commercial games and long daily use are not tested.
+- The published tests do not cover commercial games or extended daily use.
 
 ## Documentation
+
+[Pre-release files](https://github.com/LEIQUIze/ponte-v3/releases/tag/v1.2.0) · [CI results](https://github.com/LEIQUIze/ponte-v3/actions/workflows/ci.yml) · [Report a non-security issue](https://github.com/LEIQUIze/ponte-v3/issues/new/choose)
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works, file by file, and where to start reading
 - [docs/TESTING.md](docs/TESTING.md): the tests and their blind spots

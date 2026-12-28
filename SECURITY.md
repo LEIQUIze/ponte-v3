@@ -15,7 +15,7 @@ error, treat that as a security problem and report it the same way.
 | `ponte.bpf.c` | inside the kernel, checked by its verifier | reads the headers, the GNU note and one attribute of every program that is started, and may choose `ld-ponte-v3.so` as its loader |
 | `kernel on` and `kernel off` | root, once at boot | loads the program above and registers it in `binfmt_misc` |
 | `ld-ponte-v3.so` and `libponte_v3.so` | whoever starts the program, inside v3 programs only | the memory of that program, including its code |
-| `ponte-v3 --learn` | the user | reads the user's own latest core dump, on this machine only, and sets a file attribute |
+| `ponte-v3 --learn` | the user | checks the user’s recent local core dumps for SIGILL, looks back at most 120 seconds and can mark eligible executables with a file attribute |
 
 Nothing here uses the network.
 

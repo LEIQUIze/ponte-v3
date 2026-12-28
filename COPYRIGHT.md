@@ -8,6 +8,7 @@ Copyright (C) 2026 LEIQUIze, to the extent that copyright subsists in this work.
   developed and tested on, and decides what is released.
 - **Claude**, an AI model made by Anthropic and used through Claude Code, wrote most of the code, the tests and the documentation under that
   direction. Commits made with it say so in a `Co-Authored-By` line. An AI is generally not treated as an author in law, and it claims no rights here.
+- OpenAI Codex assisted with the bilingual READMEs and troubleshooting documentation.
 - Other contributors are listed in [AUTHORS.md](AUTHORS.md) and keep the copyright of what they write.
 
 ## What that means for rights
