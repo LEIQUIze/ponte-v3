@@ -28,7 +28,7 @@ if [ $# = 0 ]; then
   done
   mapfile -t libs < <(ldconfig -p | awk '/x86-64/ && $1 ~ /^lib(c|m|crypto|stdc\+\+|zstd)\.so\.[0-9]+$/ {print $NF}' | sort -u)
   [ ${#libs[@]} -ge 3 ] || { echo "only ${#libs[@]} of the system's libraries were found: that is not enough real code"; r=1; }
-  set -- "$O/libtables.so" "$O/libsilent-a.so" "${libs[@]}"
+  set -- "$O/libtables.so" "$O/libsilent-a.so" "$O/libprefix.so" "${libs[@]}"
 fi
 for l in "$@"; do
   objdump -d -w --insn-width=15 "$l" > "$T/code" || { echo "objdump failed on $l"; r=1; }
@@ -38,6 +38,8 @@ for l in "$@"; do
     "$O/test-decode" "$l" "$T/data" < "$T/code" > "$T/out"; bad=$?
   fi
   cat "$T/out"; [ "$bad" = 0 ] || r=1
-  awk -F'\t' '$3 ~ /^(lzcnt|tzcnt|repz bs[fr]) / {sub(/:.*/, "", $1); gsub(/ /, "", $1); print $1}' "$T/code" | "$O/test-find" "$l" "$T/data" || r=1
+  # The prefixes objdump writes out before the mnemonic have to be allowed here, or the reference loses the very instructions the search is most likely
+  # to walk past. LOCK is left out on purpose: that form raises an invalid-opcode fault instead of running as BSR in silence, so it is not this hazard.
+  awk -F'\t' '$3 ~ /^((cs|ss|ds|es|fs|gs|addr32|data16|rex[.WRXB]*) )*(lzcnt|tzcnt|repz bs[fr]) / {sub(/:.*/, "", $1); gsub(/ /, "", $1); print $1}' "$T/code" | "$O/test-find" "$l" "$T/data" || r=1
 done
 exit $r
