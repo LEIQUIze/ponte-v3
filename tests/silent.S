@@ -26,7 +26,7 @@
     ret
     .endm
 
-    .globl silent_big, silent_bare, silent_n, silent_salt, silent_late, silent_late_end
+    .globl silent_big, silent_bare, silent_n, silent_salt, silent_late, silent_late_end, silent_late_count
     .type silent_big, @function
 silent_big:                         # with unwinding information: the search knows where the function starts
     .cfi_startproc
@@ -48,7 +48,9 @@ silent_late:                        # a model to copy, so it is data. pdep fault
     call 2f
 1:  ret
     .p2align 6
-2:  lzcnt %rax, %rcx
+2:
+silent_late_count:                  # where the lzcnt of the model is, so a test can look at that byte and see whether the search replaced it
+    lzcnt %rax, %rcx
     shl $32, %rcx
     or %rcx, %rax
     ret
