@@ -614,7 +614,14 @@ __attribute__((visibility("default"))) int mprotect(void *a, size_t n, int prot)
     if (ready_one && prot & PROT_EXEC && n_zones) {
         unsigned long q = lock_quiet();
         for (int k = 0; k < n_zones; k++) {
-            Zone *z = &zones[k]; if (!z->end_ || !z->done || f <= z->first_ || i >= z->end_) continue;
+            Zone *z = &zones[k]; if (!z->end_ || f <= z->first_ || i >= z->end_) continue;
+            // Code written at run time, made executable again: a JIT that reuses its buffer has put other instructions here. Nothing faults for an
+            // LZCNT or a TZCNT, and suspect() would not look again (the range is the one it recorded last, and the zone is already full).
+            // Searching once more is enough and changes nothing else: what was found before either still stands, and its f3 is gone, so the search
+            // steps over it, or the program wrote over it, and then intact() already refuses the record. Dropping the records here instead would
+            // orphan the marks that are still in place, and each of those is an instruction that no longer faults into anything.
+            if (!z->module_) { search_zone(z, i, f); continue; }
+            if (!z->done) continue;
             const uint8_t *b0 = page_down(z->first_);
             for (size_t j = i > b0 ? (i - b0) / BLOCK : 0; b0 + j * BLOCK < f && b0 + j * BLOCK < z->end_; j++)
                 if (!(z->done[j >> 3] >> (j & 7) & 1)) { const uint8_t *e = page_down(z->end_ + 4095), *x = b0 + (j + 1) * BLOCK; search_zone(z, b0 + j * BLOCK, x); z->done[j >> 3] |= 1 << (j & 7); syscall(SYS_mprotect, b0 + j * BLOCK, (x < e ? x : e) - (b0 + j * BLOCK), PROT_READ | PROT_EXEC); }
