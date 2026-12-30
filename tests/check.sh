@@ -24,6 +24,7 @@ if unshare -rm true 2> /dev/null; then
   echo "the same, with the libraries under /usr/lib:"
   unshare -rm bash -c 'mount --bind "$0" /usr/lib/modprobe.d && exec "$0/ponte-v3" "$0/test-silent" /usr/lib/modprobe.d/libsilent-{a,b}.so' "$O" || r=1
 else echo "skipped: libraries under /usr/lib (this system does not allow user namespaces)"; fi
+"$O/ponte-v3" "$O/test-prefix" "$O/libprefix.so" || r=1
 
 for m in off on; do ( export PONTE_SLOW=$m; "$O/ponte-v3" --cpuid off "$O/difftest" > "$T/$m" 2>&1; echo "exit $?" >> "$T/$m" ) & done; wait
 n=$(grep -c . "$T/off")

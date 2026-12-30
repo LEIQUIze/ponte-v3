@@ -17,7 +17,7 @@ WARN    := -Wall -Wextra
 ALL := $(B)/libponte_v3.so $(B)/ponte-v3 $(B)/ld-ponte-v3.so $(B)/ponte.bpf.o
 
 all: $(ALL)
-tests: $(B)/difftest $(B)/test-sigaltstack $(B)/test-decode $(B)/test-find $(B)/test-silent $(B)/libsilent-a.so $(B)/libsilent-b.so $(B)/libtables.so $(B)/test-process $(B)/test-started $(B)/test-manual $(B)/fuzz-fma
+tests: $(B)/difftest $(B)/test-sigaltstack $(B)/test-decode $(B)/test-find $(B)/test-silent $(B)/libsilent-a.so $(B)/libsilent-b.so $(B)/libtables.so $(B)/test-process $(B)/test-started $(B)/test-manual $(B)/fuzz-fma $(B)/test-prefix $(B)/libprefix.so
 
 $(B):
 	mkdir -p $@
@@ -60,6 +60,9 @@ $(B)/test-find: tests/test-find.c tests/load.h src/find.c src/decode.c src/find.
 $(B)/libtables.so: tests/tables.S | $(B)
 	$(CC) -shared -o $@ $<
 
+$(B)/libprefix.so: tests/prefix.S | $(B)
+	$(CC) -shared -o $@ $<
+
 # Two libraries of the same size, so that the second lands where the first was
 $(B)/libsilent-a.so $(B)/libsilent-b.so: $(B)/libsilent-%.so: tests/silent.S | $(B)
 	$(CC) -shared -DN=3000 -DSALT=$(if $(filter a,$*),1,2) -o $@ $<
@@ -75,6 +78,9 @@ $(B)/test-started: tests/test-process.c src/loader.c $(B)/libponte_v3.so | $(B)
 $(B)/test-silent: tests/test-silent.c | $(B)
 	$(CC) -O1 -mavx $(WARN) -o $@ $<
 
+$(B)/test-prefix: tests/test-prefix.c | $(B)
+	$(CC) -O1 -mavx $(WARN) -o $@ $<
+
 # Plain AVX, like difftest: the only foreign instructions are the ones written out in assembly
 $(B)/test-manual: tests/test-manual.c | $(B)
 	$(CC) -O1 -mavx $(WARN) -o $@ $<
@@ -85,7 +91,7 @@ $(B)/fuzz-fma: tests/fuzz-fma.c | $(B)
 check: all tests check-portable
 	bash tests/check.sh $(B)
 
-check-portable: $(B)/test-decode $(B)/test-find $(B)/libsilent-a.so $(B)/libtables.so
+check-portable: $(B)/test-decode $(B)/test-find $(B)/libsilent-a.so $(B)/libtables.so $(B)/libprefix.so
 	bash tests/check-decode.sh $(B)
 
 install: all

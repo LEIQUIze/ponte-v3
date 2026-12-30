@@ -63,7 +63,9 @@ int find_counts(const Functions *f, const uint8_t *seg, const uint8_t *end, cons
     if (until > end - 3) until = end - 3;
     while (p < until && (p = memchr(p, 0xf3, until - p))) {
         const uint8_t *q = p + 1;
-        while (q < end - 2 && (*q == 0x66 || *q == 0x64 || *q == 0x65 || *q == 0x67)) q++;
+        // Every prefix decode.c steps over without a trace (decode.c:77) has to be stepped over here too, or the search walks past a real count: the
+        // processor ignores a segment override on these operands and still runs the instruction as BSR or BSF.
+        while (q < end - 2 && (*q == 0x66 || *q == 0x64 || *q == 0x65 || *q == 0x67 || *q == 0x2e || *q == 0x36 || *q == 0x3e || *q == 0x26)) q++;
         if (q < end - 2 && (*q & 0xf0) == 0x40) q++;
         if (q + 2 > end - 1 || q[0] != 0x0f || (q[1] != 0xbd && (q[1] != 0xbc || !tzcnt))) { p++; continue; }
 
